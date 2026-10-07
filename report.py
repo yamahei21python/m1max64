@@ -7,10 +7,21 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
 HISTORY = Path(__file__).resolve().parent / "public" / "data" / "history.jsonl"
+
+
+def cell_key(cell: str):
+    """サイズ → SSD容量 → ランク(C→B→A) → 欠品→完全 の順に並べる。"""
+    size, ssd, rank, cond = cell.split("/")
+    m = re.match(r"(\d+)(GB|TB)", ssd)
+    cap = int(m.group(1)) * (1000 if m.group(2) == "TB" else 1) if m else 0
+    return (int(size.removesuffix("in")), cap,
+            "CBA".index(rank) if rank in "CBA" else 9,
+            0 if cond == "欠品" else 1)
 
 
 def main() -> None:
@@ -28,7 +39,7 @@ def main() -> None:
         return
 
     dates = sorted({s["date"] for s in snaps})
-    cells = sorted({s["cell"] for s in snaps})
+    cells = sorted({s["cell"] for s in snaps}, key=cell_key)
     by = {s["cell"] + "|" + s["date"]: s for s in snaps}
     key = "stock" if "--stock" in sys.argv else "min"
     label = "在庫計" if key == "stock" else "最低価格"
