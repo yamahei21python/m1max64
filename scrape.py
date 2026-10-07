@@ -63,17 +63,24 @@ def cell_of(card: dict) -> str | None:
         return None
     size = "14" if "14インチ" in card["name"] else "16" if "16インチ" in card["name"] else "?"
     ssd = re.search(r"SSD:(\S+)", card["spec"])
-    rank = re.search(r"中古([ABC])ランク", card["rank"])
-    if not ssd or not rank or not card["price"]:
+    if not ssd or not card["price"]:
         return None  # パース不能・価格不明は捨てて集計を歪めない
+    # ランクはABC以外（新ランク・新品等）でも落ちないよう生の文字列をそのまま採用
+    m = re.search(r"([A-Z]+)ランク", card["rank"])
+    rank = (m.group(1) if m else card["rank"] or "?").replace("/", "-")
     acc = "欠品" if "欠品" in card["name"] else "完全"
-    return f"{size}in/{ssd.group(1)}/{rank.group(1)}/{acc}"
+    return f"{size}in/{ssd.group(1)}/{rank}/{acc}"
 
 
 def main() -> None:
-    today = datetime.now(JST).strftime("%Y-%m-%d")
-    if HISTORY.exists() and any(f'"{today}"' in line for line in HISTORY.read_text().splitlines()):
-        print(f"already recorded: {today}")
+    now = datetime.now(JST)
+    today = now.strftime("%Y-%m-%d")
+    slot = "am" if now.hour < 12 else "pm"  # 朝5時台→am, 夜20時台→pm
+    if HISTORY.exists() and any(
+        f'"date": "{today}"' in line and f'"slot": "{slot}"' in line
+        for line in HISTORY.read_text().splitlines()
+    ):
+        print(f"already recorded: {today} {slot}")
         return
 
     cards = []
@@ -93,13 +100,13 @@ def main() -> None:
         g["stock"] += c["stock"]
         g["count"] += 1
         lines.append(json.dumps(
-            {"date": today, "type": "item", "gn": c["gn"], "cell": key,
+            {"date": today, "slot": slot, "type": "item", "gn": c["gn"], "cell": key,
              "name": c["name"], "price": c["price"], "stock": c["stock"],
              "url": c["url"]},
             ensure_ascii=False))
     for key in sorted(groups):
         lines.append(json.dumps(
-            {"date": today, "type": "snapshot", "cell": key, **groups[key]},
+            {"date": today, "slot": slot, "type": "snapshot", "cell": key, **groups[key]},
             ensure_ascii=False))
 
     HISTORY.parent.mkdir(parents=True, exist_ok=True)

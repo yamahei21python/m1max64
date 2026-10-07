@@ -71,17 +71,18 @@ async function main() {
     document.getElementById('updated').textContent = 'まだデータがありません';
     return;
   }
-  const dates = [...new Set(snaps.map(s => s.date))].sort();
+  const slotOf = l => l.date + ' ' + (l.slot || 'am');  // slot無しの旧データはam扱い
+  const dates = [...new Set(snaps.map(slotOf))].sort();
   const cells = [...new Set(snaps.map(s => s.cell))].sort(cmpCell);
   const by = {};
-  snaps.forEach(s => by[s.cell + '|' + s.date] = s);
+  snaps.forEach(s => by[s.cell + '|' + slotOf(s)] = s);
 
   document.getElementById('updated').textContent =
-    `データ ${dates.length} 日分 / 最新: ${dates[dates.length - 1]}`;
+    `データ ${dates.length} スロット分 / 最新: ${dates[dates.length - 1]}（朝=am・夜=pm）`;
 
   const latest = dates[dates.length - 1];
   const itemsByCell = {};
-  lines.filter(l => l.type === 'item' && l.date === latest).forEach(it => {
+  lines.filter(l => l.type === 'item' && slotOf(l) === latest).forEach(it => {
     (itemsByCell[it.cell] = itemsByCell[it.cell] || []).push(it);
   });
   const tbody = document.querySelector('#latest tbody');
