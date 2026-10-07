@@ -2,7 +2,7 @@ name: daily-snapshot
 
 on:
   schedule:
-    - cron: '0 21 * * *'   # UTC 21:00 = 毎朝 06:00 JST
+    - cron: '0 20 * * *'   # UTC 20:00 = 毎朝 05:00 JST
   workflow_dispatch:
 
 permissions:
