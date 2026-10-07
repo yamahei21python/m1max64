@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MacBook Pro M1 Max 64GB 価格定点観測（イオシス）</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<style>
+  body{font-family:system-ui,-apple-system,"Hiragino Sans",sans-serif;max-width:1040px;margin:0 auto;padding:16px;color:#222}
+  h1{font-size:1.25rem}
+  h2{font-size:1rem;margin-top:1.8em;border-bottom:1px solid #ddd;padding-bottom:4px}
+  table{border-collapse:collapse;width:100%;font-size:.88rem}
+  th,td{border:1px solid #ddd;padding:5px 8px;text-align:right;white-space:nowrap}
+  th{background:#f5f5f5}
+  td:first-child,th:first-child{text-align:left}
+  .chart{position:relative;height:380px;margin-top:12px}
+  .note{color:#666;font-size:.85rem}
+  .warn{color:#b00}
+</style>
+</head>
+<body>
+<h1>MacBook Pro M1 Max 64GB 価格定点観測</h1>
+<p class="note">ソース: <a href="https://iosys.co.jp/items?q=MacBook+Pro+M1&min=0">イオシス検索「MacBook Pro M1」</a>（税込価格）／セル = サイズ/SSD/ランク/付属品</p>
+<p class="note" id="updated">読み込み中…</p>
+
+<h2>最新スナップショット</h2>
+<table id="latest">
+  <thead><tr><th>セル</th><th>最低価格</th><th>最高価格</th><th>在庫計</th><th>品目数</th></tr></thead>
+  <tbody></tbody>
+</table>
+
+<h2>最低価格の推移</h2>
+<div class="chart"><canvas id="priceChart"></canvas></div>
+
+<h2>在庫数の推移</h2>
+<div class="chart"><canvas id="stockChart"></canvas></div>
+
+<script>
+const palette = ['#e6194b','#3cb44b','#4363d8','#f58231','#911eb4','#008080','#f032e6','#bcf60c'];
+
+async function main() {
+  const res = await fetch('/data/history.jsonl');
+  if (!res.ok) {
+    document.getElementById('updated').innerHTML = `<span class="warn">データ取得失敗: HTTP ${res.status}</span>`;
+    return;
+  }
+  const lines = (await res.text()).split('\n').filter(Boolean).map(JSON.parse);
+  const snaps = lines.filter(l => l.type === 'snapshot');
+  if (!snaps.length) {
+    document.getElementById('updated').textContent = 'まだデータがありません';
+    return;
+  }
+  const dates = [...new Set(snaps.map(s => s.date))].sort();
+  const cells = [...new Set(snaps.map(s => s.cell))].sort();
+  const by = {};
+  snaps.forEach(s => by[s.cell + '|' + s.date] = s);
+
+  document.getElementById('updated').textContent =
+    `データ ${dates.length} 日分 / 最新: ${dates[dates.length - 1]}`;
+
+  const latest = dates[dates.length - 1];
+  const tbody = document.querySelector('#latest tbody');
+  cells.forEach(c => {
+    const s = by[c + '|' + latest];
+    if (!s) return;
+    tbody.insertAdjacentHTML('beforeend',
+      `<tr><td>${c}</td><td>${s.min.toLocaleString()}円</td><td>${s.max.toLocaleString()}円</td>` +
+      `<td>${s.stock}</td><td>${s.count}</td></tr>`);
+  });
+
+  const mk = (id, key) => new Chart(document.getElementById(id), {
+    type: 'line',
+    data: {
+      labels: dates,
+      datasets: cells.map((c, i) => ({
+        label: c,
+        data: dates.map(d => (by[c + '|' + d] ? by[c + '|' + d][key] : null)),
+        borderColor: palette[i % palette.length],
+        backgroundColor: palette[i % palette.length],
+        tension: 0.25,
+        spanGaps: true,
+        pointRadius: dates.length > 60 ? 0 : 3,
+      })),
+    },
+    options: {
+      scales: { y: { ticks: { callback: v => Number(v).toLocaleString() } } },
+      plugins: { legend: { position: 'bottom' } },
+    },
+  });
+  mk('priceChart', 'min');
+  mk('stockChart', 'stock');
+}
+main();
+</script>
+</body>
+</html>
