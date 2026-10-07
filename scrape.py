@@ -86,7 +86,7 @@ def main() -> None:
     cards = []
     for page in range(1, 6):
         cards.extend(parse(fetch(page)))
-        time.sleep(1)  # サーバーに負荷をかけない
+        time.sleep(5)  # サーバーに負荷をかけない
 
     groups: dict[str, dict] = {}
     lines = []
