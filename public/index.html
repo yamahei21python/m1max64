@@ -13,6 +13,12 @@
   th,td{border:1px solid #ddd;padding:5px 8px;text-align:right;white-space:nowrap}
   th{background:#f5f5f5}
   td:first-child,th:first-child{text-align:left}
+  tr.clickable{cursor:pointer}
+  tr.clickable:hover{background:#f0f6ff}
+  td.items{background:#fafafa;text-align:left;padding:8px 12px}
+  .item{display:flex;gap:12px;flex-wrap:wrap;padding:3px 0;font-size:.85rem;align-items:baseline}
+  .item .pname{flex:1;min-width:280px}
+  .item .pstock{color:#666}
   .chart{position:relative;height:380px;margin-top:12px}
   .note{color:#666;font-size:.85rem}
   .warn{color:#b00}
@@ -24,6 +30,7 @@
 <p class="note" id="updated">読み込み中…</p>
 
 <h2>最新スナップショット</h2>
+<p class="note">行をクリックすると品目一覧（iosys商品ページへのリンク）が開きます</p>
 <table id="latest">
   <thead><tr><th>セル</th><th>最低価格</th><th>最高価格</th><th>在庫計</th><th>品目数</th></tr></thead>
   <tbody></tbody>
@@ -73,13 +80,38 @@ async function main() {
     `データ ${dates.length} 日分 / 最新: ${dates[dates.length - 1]}`;
 
   const latest = dates[dates.length - 1];
+  const itemsByCell = {};
+  lines.filter(l => l.type === 'item' && l.date === latest).forEach(it => {
+    (itemsByCell[it.cell] = itemsByCell[it.cell] || []).push(it);
+  });
   const tbody = document.querySelector('#latest tbody');
   cells.forEach(c => {
     const s = by[c + '|' + latest];
     if (!s) return;
-    tbody.insertAdjacentHTML('beforeend',
-      `<tr><td>${c}</td><td>${s.min.toLocaleString()}円</td><td>${s.max.toLocaleString()}円</td>` +
-      `<td>${s.stock}</td><td>${s.count}</td></tr>`);
+    const tr = document.createElement('tr');
+    tr.className = 'clickable';
+    tr.innerHTML =
+      `<td>${c}</td><td>${s.min.toLocaleString()}円</td><td>${s.max.toLocaleString()}円</td>` +
+      `<td>${s.stock}</td><td>${s.count}</td>`;
+    tr.addEventListener('click', () => {
+      const next = tr.nextElementSibling;
+      if (next && next.classList.contains('detail')) { next.remove(); return; }
+      document.querySelectorAll('#latest tr.detail').forEach(r => r.remove());
+      const dtr = document.createElement('tr');
+      dtr.className = 'detail';
+      const td = document.createElement('td');
+      td.colSpan = 5;
+      td.className = 'items';
+      td.innerHTML = (itemsByCell[c] || []).map(it =>
+        `<div class="item">` +
+        `<a class="pname" href="${it.url}" target="_blank" rel="noopener">${it.name}</a>` +
+        `<span>${it.price.toLocaleString()}円</span>` +
+        `<span class="pstock">在庫${it.stock}</span></div>`).join('') ||
+        '<span class="pstock">品目データなし</span>';
+      dtr.appendChild(td);
+      tr.after(dtr);
+    });
+    tbody.appendChild(tr);
   });
 
   const mk = (id, key) => new Chart(document.getElementById(id), {

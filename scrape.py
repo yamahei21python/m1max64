@@ -42,9 +42,10 @@ def parse(page_html: str) -> list[dict]:
     cards = []
     for block in CARD_RE.findall(page_html):
         card = {}
-        for f in ("gn", "name", "rank", "spec"):
+        for f in ("gn", "name", "rank", "spec", "url"):
             m = re.search(rf'name="{f}" value="([^"]*)"', block)
             card[f] = html.unescape(m.group(1)) if m else ""
+        card["url"] = "https://iosys.co.jp" + card["url"] if card["url"] else ""
         m = re.search(r"在庫数：(\d+)", block)
         card["stock"] = int(m.group(1)) if m else 0
         m = re.search(r'<div class="price">\s*<p>([\d,]+)', block)
@@ -93,7 +94,8 @@ def main() -> None:
         g["count"] += 1
         lines.append(json.dumps(
             {"date": today, "type": "item", "gn": c["gn"], "cell": key,
-             "name": c["name"], "price": c["price"], "stock": c["stock"]},
+             "name": c["name"], "price": c["price"], "stock": c["stock"],
+             "url": c["url"]},
             ensure_ascii=False))
     for key in sorted(groups):
         lines.append(json.dumps(
